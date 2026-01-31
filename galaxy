@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galaxy Futsal</title>
+<style>
+  body {margin:0;font-family:Arial,sans-serif;background:#0f172a;color:white;}
+  header {background:#dc2626;padding:15px;text-align:center;font-size:24px;font-weight:bold;}
+  .container {padding:15px; max-width:600px;margin:auto;}
+  .card {background:#1e293b;padding:20px;border-radius:12px;margin-bottom:20px;box-shadow:0 4px 8px rgba(0,0,0,0.3);}
+  input, select, button {width:100%;padding:12px;margin-top:10px;border-radius:6px;border:none;font-size:14px;}
+  button {background:#dc2626;color:white;font-weight:bold;cursor:pointer;transition:0.2s;}
+  button:hover {opacity:0.9;}
+  .player {display:flex;justify-content:space-between;align-items:center;background:#020617;padding:12px;border-radius:10px;margin-top:10px;box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  .player img {width:60px;height:60px;border-radius:50%;margin-right:12px;object-fit:cover;}
+  .player-info {display:flex;align-items:center;flex:1;}
+  .actions button {width:auto;margin-left:5px;padding:6px 12px;font-size:12px;}
+  .edit {background:#2563eb;}
+  .delete {background:#dc2626;}
+  footer {text-align:center;padding:15px;font-size:12px;color:#94a3b8;}
+  .login-card {max-width:320px;margin:60px auto;padding:25px;background:#1e293b;border-radius:12px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.3);}
+  #search {margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<div id="loginPage">
+  <div class="login-card">
+    <h2>Login Admin</h2>
+    <input type="text" id="user" placeholder="Username">
+    <input type="password" id="pass" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p style="margin-top:10px;font-size:12px;color:#94a3b8;">Atau masuk sebagai penonton</p>
+    <button onclick="viewAsGuest()" style="background:#2563eb;margin-top:5px;">Masuk sebagai Penonton</button>
+  </div>
+</div>
+
+<div id="mainPage" style="display:none;">
+<header>⚽ GALAXY FUTSAL</header>
+<div class="container">
+
+  <div class="card" id="adminCard" style="display:none;">
+    <h3>Tambah / Edit Pemain</h3>
+    <input type="hidden" id="index">
+    <input type="text" id="nama" placeholder="Nama Pemain">
+    <input type="number" id="nomor" placeholder="Nomor Punggung">
+    <input type="number" id="umur" placeholder="Umur Pemain">
+    <select id="posisi">
+      <option value="">Pilih Posisi</option>
+      <option>Keeper</option>
+      <option>Anchor</option>
+      <option>Flank</option>
+      <option>Pivot</option>
+    </select>
+    <input type="file" id="fotoFile" accept="image/*">
+    <button onclick="simpan()">Simpan Pemain</button>
+  </div>
+
+  <div class="card">
+    <h3>Daftar Pemain</h3>
+    <input type="text" id="search" placeholder="Cari pemain..." onkeyup="tampil()">
+    <div id="list"></div>
+    <button onclick="kembali()" style="margin-top:15px;background:#2563eb;">Kembali</button>
+  </div>
+
+</div>
+<footer>© Galaxy Futsal Team</footer>
+</div>
+
+<script>
+const ADMIN_USER = "galaxy";
+const ADMIN_PASS = "1234";
+let pemain = JSON.parse(localStorage.getItem("galaxy")) || [];
+
+function login() {
+  const user = document.getElementById("user").value;
+  const pass = document.getElementById("pass").value;
+  if(user === ADMIN_USER && pass === ADMIN_PASS) {
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("mainPage").style.display = "block";
+    document.getElementById("adminCard").style.display = "block";
+    tampil();
+  } else alert("Username / Password salah!");
+}
+
+function viewAsGuest() {
+  document.getElementById("loginPage").style.display = "none";
+  document.getElementById("mainPage").style.display = "block";
+  document.getElementById("adminCard").style.display = "none";
+  tampil();
+}
+
+function kembali() {
+  document.getElementById("mainPage").style.display = "none";
+  document.getElementById("loginPage").style.display = "block";
+  document.getElementById("search").value = "";
+}
+
+function tampil() {
+  const list = document.getElementById("list");
+  const search = document.getElementById("search").value.toLowerCase();
+  list.innerHTML = "";
+  pemain.forEach((p,i)=>{
+    if(p.nama.toLowerCase().includes(search)){
+      list.innerHTML += `
+        <div class="player">
+          <div class="player-info">
+            <img src="${p.foto||'https://via.placeholder.com/60'}" alt="Foto">
+            <div>
+              <b>${p.nama}</b><br>
+              #${p.nomor} - ${p.posisi}<br>
+              Umur: ${p.umur || '-'} tahun
+            </div>
+          </div>
+          ${document.getElementById("adminCard").style.display!=="none"?`
+          <div class="actions">
+            <button class="edit" onclick="edit(${i})">Edit</button>
+            <button class="delete" onclick="hapus(${i})">Hapus</button>
+          </div>`:""}
+        </div>
+      `;
+    }
+  });
+}
+
+function simpan() {
+  const nama = document.getElementById("nama").value;
+  const nomor = document.getElementById("nomor").value;
+  const posisi = document.getElementById("posisi").value;
+  const umur = document.getElementById("umur").value;
+  const index = document.getElementById("index").value;
+  const file = document.getElementById("fotoFile").files[0];
+
+  if(!nama || !nomor || !posisi || !umur){alert("Lengkapi data!");return;}
+
+  if(file){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      const fotoBase64 = e.target.result;
+      simpanData(nama, nomor, posisi, umur, fotoBase64, index);
+    }
+    reader.readAsDataURL(file);
+  } else {
+    const fotoBase64 = index!==""?pemain[index].foto:"";
+    simpanData(nama, nomor, posisi, umur, fotoBase64, index);
+  }
+}
+
+function simpanData(nama, nomor, posisi, umur, foto, index){
+  if(index==="") pemain.push({nama,nomor,posisi,umur,foto});
+  else {pemain[index]={nama,nomor,posisi,umur,foto};document.getElementById("index").value="";}
+  localStorage.setItem("galaxy",JSON.stringify(pemain));
+  reset();tampil();
+}
+
+function edit(i){
+  document.getElementById("nama").value=pemain[i].nama;
+  document.getElementById("nomor").value=pemain[i].nomor;
+  document.getElementById("posisi").value=pemain[i].posisi;
+  document.getElementById("umur").value=pemain[i].umur;
+  document.getElementById("index").value=i;
+  document.getElementById("fotoFile").value="";
+}
+
+function hapus(i){
+  if(confirm("Hapus pemain ini?")){
+    pemain.splice(i,1);
+    localStorage.setItem("galaxy",JSON.stringify(pemain));
+    tampil();
+  }
+}
+
+function reset(){
+  document.getElementById("nama").value="";
+  document.getElementById("nomor").value="";
+  document.getElementById("posisi").value="";
+  document.getElementById("umur").value="";
+  document.getElementById("fotoFile").value="";
+}
+</script>
+
+</body>
+</html>
